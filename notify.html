@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 日报通知</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --card-bg: #ffffff;
+    --text: #0f172a;
+    --text-secondary: #475569;
+    --text-muted: #94a3b8;
+    --accent: #4f46e5;
+    --accent-hover: #4338ca;
+    --accent-ring: rgba(79, 70, 229, 0.15);
+    --border: #e2e8f0;
+    --danger: #dc2626;
+    --danger-bg: #fef2f2;
+    --success: #16a34a;
+    --success-bg: #f0fdf4;
+    --shadow: 0 4px 6px -1px rgba(0,0,0,.05), 0 2px 4px -2px rgba(0,0,0,.05);
+    --shadow-lg: 0 10px 15px -3px rgba(0,0,0,.06), 0 4px 6px -4px rgba(0,0,0,.04);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    height: 100vh; width: 100vw; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #f0f4ff 0%, #f8fafc 40%, #f5f3ff 100%);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: var(--text);
+    user-select: none;
+  }
+
+  .card {
+    width: 340px;
+    background: var(--card-bg);
+    border-radius: 16px;
+    padding: 28px 24px 20px;
+    box-shadow: var(--shadow-lg);
+    border: 1px solid var(--border);
+  }
+
+  .icon-row {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    margin-bottom: 10px;
+  }
+  .icon-bg {
+    width: 48px; height: 48px; border-radius: 14px;
+    background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 26px;
+  }
+  .title {
+    font-size: 17px; font-weight: 700; text-align: center;
+    letter-spacing: -0.2px; margin-bottom: 4px;
+  }
+  .meta {
+    text-align: center; font-size: 12px; color: var(--text-secondary);
+    margin-bottom: 22px;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .meta-dot {
+    width: 4px; height: 4px; border-radius: 50%; background: var(--text-muted);
+  }
+
+  .btn {
+    display: block; width: 100%; padding: 11px 0; border-radius: 10px; border: none;
+    font-size: 14px; font-weight: 600; cursor: pointer; margin-bottom: 8px;
+    font-family: inherit; transition: all 0.15s ease;
+    position: relative; overflow: hidden;
+  }
+  .btn:active { transform: scale(0.98); }
+
+  .btn-primary {
+    background: var(--accent); color: #fff;
+    box-shadow: 0 1px 3px 0 rgba(79,70,229,.3), 0 1px 2px -1px rgba(79,70,229,.2);
+  }
+  .btn-primary:hover {
+    background: var(--accent-hover);
+    box-shadow: 0 4px 6px -1px rgba(79,70,229,.35), 0 2px 4px -2px rgba(79,70,229,.2);
+  }
+  .btn-secondary {
+    background: #f1f5f9; color: #334155;
+    border: 1px solid #e2e8f0;
+  }
+  .btn-secondary:hover { background: #e2e8f0; }
+
+  .divider {
+    height: 1px; background: #f1f5f9;
+    margin: 18px 0 14px;
+    position: relative;
+  }
+  .divider::after {
+    content: "管理"; position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    background: var(--card-bg); padding: 0 10px;
+    font-size: 10px; color: var(--text-muted);
+    letter-spacing: 0.04em;
+  }
+
+  .mgmt-row { display: flex; gap: 8px; }
+  .btn-sm {
+    flex: 1; padding: 8px 0; border-radius: 8px; border: 1px solid var(--border);
+    font-size: 12px; font-weight: 500; cursor: pointer; font-family: inherit;
+    background: #fff; color: var(--text-secondary);
+    transition: all 0.12s ease;
+  }
+  .btn-sm:hover { background: #f8fafc; border-color: #cbd5e1; }
+  .btn-sm.danger { color: var(--danger); border-color: #fecaca; background: #fff; }
+  .btn-sm.danger:hover { background: var(--danger-bg); border-color: #fca5a5; }
+  .btn-sm.success { color: var(--success); border-color: #bbf7d0; background: #fff; }
+  .btn-sm.success:hover { background: var(--success-bg); border-color: #86efac; }
+
+  .toast {
+    margin-top: 12px; padding: 8px 12px; border-radius: 8px; font-size: 12px;
+    text-align: center; font-weight: 500;
+    opacity: 0; transform: translateY(4px);
+    transition: all 0.2s ease; pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
+  .toast.ok { background: var(--success-bg); color: var(--success); }
+  .toast.err { background: var(--danger-bg); color: var(--danger); }
+
+  .loading { opacity: 0.5; pointer-events: none; }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <div class="icon-row">
+    <div class="icon-bg">🤖</div>
+  </div>
+  <div class="title">AI 日报已生成</div>
+  <div class="meta">
+    <span id="meta-date"></span>
+    <span class="meta-dot"></span>
+    <span id="meta-count"></span>
+  </div>
+
+  <div id="actions">
+    <button class="btn btn-primary" onclick="openReport()">打开今日日报</button>
+    <button class="btn btn-secondary" onclick="openFolder()">打开日报目录</button>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="mgmt-row" id="mgmt-row">
+    <button class="btn-sm danger" id="btn-pause" onclick="togglePause()">暂停定时</button>
+    <button class="btn-sm" onclick="closeWindow()">关闭窗口</button>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+const API = 'http://localhost:19999';
+
+function apiCall(cmd) {
+  return fetch(API + '/' + cmd).then(r => {
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  });
+}
+
+function showToast(msg, type) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast ' + type + ' show';
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => { t.className = 'toast'; }, 2500);
+}
+
+function openReport() {
+  apiCall('open-report').catch(() => showToast('打开失败', 'err'));
+}
+
+function openFolder() {
+  apiCall('open-folder').catch(() => showToast('打开失败', 'err'));
+}
+
+function togglePause() {
+  const btn = document.getElementById('btn-pause');
+  const wasPaused = btn.textContent.includes('恢复');
+
+  apiCall(wasPaused ? 'resume' : 'pause').then(d => {
+    if (d.paused) {
+      btn.textContent = '恢复定时';
+      btn.className = 'btn-sm success';
+      showToast('已暂停，明天不再执行', 'ok');
+    } else {
+      btn.textContent = '暂停定时';
+      btn.className = 'btn-sm danger';
+      showToast('已恢复', 'ok');
+    }
+  }).catch(() => showToast('操作失败，需管理员权限', 'err'));
+}
+
+function closeWindow() {
+  apiCall('shutdown');
+  window.close();
+}
+
+// Init — parse URL params
+const params = new URLSearchParams(window.location.search);
+document.getElementById('meta-date').textContent = params.get('date') || '';
+document.getElementById('meta-count').textContent = (params.get('count') || '0') + ' 条入库';
+
+// Check if task is currently paused
+apiCall('status').then(d => {
+  if (d.paused) {
+    const btn = document.getElementById('btn-pause');
+    btn.textContent = '恢复定时';
+    btn.className = 'btn-sm success';
+  }
+}).catch(() => {});
+
+window.addEventListener('beforeunload', () => {
+  apiCall('shutdown');
+});
+</script>
+
+</body>
+</html>
