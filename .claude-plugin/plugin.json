@@ -1,0 +1,11 @@
+{
+  "name": "ai-daily-report",
+  "description": "AI 日报生成器 — 采集 GitHub/AI 新闻/排行榜/大佬观点，生成带朗读功能的中文 HTML 日报",
+  "version": "1.0.0",
+  "author": {
+    "name": "NumberTheEleven",
+    "email": "numtheeleven@gmail.com"
+  },
+  "homepage": "https://github.com/NumberTheEleven/ai-daily-report",
+  "repository": "https://github.com/NumberTheEleven/ai-daily-report"
+}

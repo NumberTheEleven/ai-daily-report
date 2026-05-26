@@ -1,0 +1,62 @@
+1. 读取 D:/codingProjects/ai-daily-report/data/{{DATE}}-collector-results.json（原始采集数据）
+2. 读取 D:/codingProjects/ai-daily-report/data/{{DATE}}-narration.json（朗读脚本）
+3. 读取 D:/codingProjects/ai-daily-report/templates/player-snippet.html（播放浮窗模板）
+
+对重要文章（尤其是 rss 源的 url）做 WebSearch 或 WebFetch 获取详细内容，翻译为通顺的中文摘要。
+按照 output/ 目录下最新的日报 HTML 的风格（侧边栏/速览/重要性分级），生成完整日报 HTML 到 output/{{DATE}}-ai-daily-report.html。
+全部内容都要有详细中文摘要，而非仅标题链接。
+
+## 布局要求
+- 页面顶部为固定 header（.page-header，position:fixed;top:0;left:0;right:0;z-index:100）：大字号「AI 日报」（2.2em, font-weight:800）、日期、底部粗渐变分割线（height:1.5em, linear-gradient(135deg, #2563eb, #05b6a2)），header 白底固定不随页面滚动（类似 Excel 冻结表头）。header 的 padding 设为 32px 0 0（底部不能有 padding，分割线就是 header 的底部边缘，不留白），brand 和 date 文字各自用 padding: 0 20px 保持边距
+- CSS 变量中设置 --header-h 为 header 实际高度（约 155px），用于 .app 的 padding-top 和 sidebar 的 top 定位
+- .app 需设 padding-top: var(--header-h)，防止内容被固定 header 遮挡
+- 左侧侧边栏（sidebar）固定常驻、宽度约 220px，top: var(--header-h)（从 header 下方开始，不与 header 重叠），left: calc((100vw - 820px) / 2 - var(--sidebar-w) - 24px)（跟随主内容区居中，右边缘与主内容左边缘之间留 24px 间隙），padding 设为 20px 0 20px 8px（左侧 8px 留白，防止分类色条紧贴屏幕边缘）。导航链接 margin:0 无缝排列，每个链接左侧持续显示对应分类色的 3px border-left（通过 href 属性选择器设置），选中/active 状态叠加渐变背景（background: linear-gradient(90deg, rgba(37,99,235,0.1)..., transparent)）+ font-weight:600
+- 主内容区（main）在浏览器全宽度居中（margin:0 auto），max-width 约 820px；侧边栏是固定浮层不影响居中。section-header、card 等锚点目标需设 scroll-margin-top: 171px（header 高度 155px + 16px）。scroll spy 阈值设为 topbarH + 20 = 175（比 scroll-margin-top 多 4px 缓冲，防止浮点精度导致点击后激活失败）
+- 移动端 (@media max-width: 768px) 侧边栏隐藏，.app 重置 padding-left:0。中等屏幕 (@media min-width: 769px and max-width: 1310px) 侧边栏 left 回退到 8px
+
+## 样式规范
+- CSS 变量 --accent: #2563eb; --accent-green: #05b6a2; --accent-light: #e0f2fe; --bg: #faf8f5; --card-bg: #fffdfb; 6 个分类颜色从蓝→青渐变换取样: --c-headlines: #2563eb; --c-opinions: #1d6fd6; --c-tools: #1588c1; --c-github: #0ea0ad; --c-leaderboard: #0892a8; --c-links: #05b6a2; 所有分类卡片统一用其分类色做 border-left 装饰条（3px solid）
+- 侧边栏链接: 方形无边角、左侧紧贴边缘，默认无背景（background: transparent），每个链接左侧根据分类色持续显示 3px border-left。hover 出现浅渐变背景，active 叠加渐变背景（linear-gradient(90deg, rgba(37,99,235,0.1) 0%, rgba(5,182,162,0.04) 40%, transparent 100%)）+ font-weight:600
+- 卡片全部 border-radius: 0（包括 hero-card、card、gh-card、TL;DR），统一 border-left: 3px solid 彩色侧边条，颜色使用对应分类的 CSS 变量，hover 阴影加深 + translateY(-1px)。标签（card-tag、badge）、Why 框（card-why）、引用框（card-quote）也全部 border-radius: 0
+- TL;DR 速览区: background: linear-gradient(135deg, #f0fdfa, #e0f2fe)，border: 1px solid #a5f3fc，border-left: 3px solid #06b6d4，border-radius: 0
+- Section 标题: font-size 1.25em，底部 border-bottom: 1px solid #f0ebe3 装饰线
+- 朗读浮动按钮: border-radius: 0（方形），蓝绿渐变背景，hover 仅阴影加深不缩放。播放器浮窗: 卡片主体 border-radius: 0，内部元素（current-info、section-badge、select、playlist-item）全部 border-radius: 0。播放/暂停等控制按钮保持圆形（50% radius）
+- 自定义滚动条: ::-webkit-scrollbar width:6px, thumb rgba(0,0,0,0.06) 平时极淡融入背景 hover 时 rgba(37,99,235,0.25) 品牌色, Firefox scrollbar-width:thin scrollbar-color:rgba(0,0,0,0.06) transparent
+
+- 次要文字颜色: #78716c (warm gray)，卡片标题 font-size: 1.05em，摘要 0.9em
+
+## 交互功能要求
+- 侧边栏导航支持 scroll spy（基于 scroll 事件 + requestAnimationFrame，找最后一个顶部划过导航栏的区块，topbarH = header 高度约 155，阈值为 topbarH + 20 = 175）。侧边栏链接需绑定 click 事件（preventDefault + scrollIntoView smooth），点击立即 setActive，防止默认锚点跳转后 scroll spy 阈值精度问题导致激活延迟
+
+
+## 内容精简要求
+
+### 分类命名规范（侧边栏与 section-header 必须一致）
+| 分类 | 侧边栏/标题文字 | emoji |
+|------|----------------|-------|
+| TL;DR | 速览 | ⚡ |
+| 头条 | 头条 | 🔥 |
+| 观点 | 观点 | 🗣️ |
+| 工具 | 工具 | 🛠 |
+| GitHub | GitHub | 📊 |
+| 排行 | 排行 | 🏆 |
+| 更多 | 更多 | 🔗 |
+
+- **禁止生成 src-panel（信源统计条）**：不要出现"X 信源 / X 原始条目 / X 观点入库 / X 篇必读"的统计栏，也不要在统计栏中再次显示日期和星期（日期已在 header 中展示）
+- **速览（#tldr）**：使用与下方 section-header 一致的标题格式（section-icon + h2），标题文字为「速览」。不要添加"30 秒看完今日要闻"等副标题。TL;DR 的列表内容保持
+- **Section 标题（section-header）**：只保留 icon + h2 标题文字，**禁止添加 section-count**（如"5 篇 · 必读""10 条""6 条""12 个仓库"等）
+- **观点**：侧边栏和 section-header 中统一使用「观点」。section-header 下方**禁止**出现说明性小字，也**禁止**出现「AI 圈大佬」「传统行业大佬」等子分类小标题
+
+## 内容质量要求
+- 所有卡片的多余链接如果找不到真实 URL，就不要加 href 属性（避免 href="#" 这种无效链接），只保留有真实 URL 的链接
+- 排行榜分数用 ~1750 这样的近似 Elo 分值，不要用「领先」「紧随」等定性描述
+- **GitHub 项目必须有链接**：每个 GitHub 项目必须带 href 指向真实的 GitHub 仓库 URL（target="_blank"），禁止使用空链接或 href="#"
+- GitHub 趋势的 star 数写成 25.5k 这样的大致数值，不要用「趋势上升」「新项目」等模糊描述
+- **排行榜要求**：基于 LMSys Chatbot Arena 等权威榜单，至少列出前 10 名模型。必须包含国产模型（DeepSeek、Qwen、Kimi、GLM 等）及其实际排名。排行榜下方必须附加一段分析文字，描述当前竞争格局、国产模型与国际顶尖的差距、以及各模型在不同维度（编码/数学/综合）的优势
+- **锚点对齐**：每张文章卡片（头条/观点/工具/GitHub/排行榜）的容器元素必须添加 id 属性，id 值必须与 narration.json 中对应 article 段落的 ref 字段完全一致。section_header 对应的 section 区域容器必须添加 id="sec-<section>"（如 id="sec-headlines"、id="sec-opinions" 等）。这样确保播放器点击标题时可以精确跳转（scrollPageToAnchor 使用 getElementById 定位）。
+
+重要：在 HTML 的 </body> 之前，必须做两件事：
+  - 原样嵌入 templates/player-snippet.html 的全部内容（播放浮窗的 CSS + HTML + JS）
+  - 嵌入 <script id="narration-data" type="application/json"> 标签，内容为 data/{{DATE}}-narration.json 的全部 JSON 数据
+
+今天日期为 {{DATE}}。朗读浮窗内嵌的 narration JSON 内容中的引号需用 Unicode 转义（“ ”）确保 JSON 有效性。
