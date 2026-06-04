@@ -256,21 +256,14 @@ def test_build_prompt_no_history_degrades_gracefully():
     assert "共 0 条" not in prompt
 
 
-def test_build_prompt_includes_recent_context_with_history(tmp_path):
+def test_build_prompt_includes_recent_context_with_history():
     """当存在历史 narration 时，prompt 应包含「近日已报道」上下文块"""
-    data_dir = tmp_path / "data"
-    data_dir.mkdir()
+    import unittest.mock as mock
 
-    prev_narr = {
-        "date": "2026-06-03", "title": "t", "total_duration_estimate": "1",
-        "paragraphs": [
-            {"type": "article", "section": "headlines", "ref": "h-old", "index": 1,
-             "title": "昨日重磅：GPT-5 正式发布", "text": "内容" * 20},
-            {"type": "outro", "text": "结束"}
-        ]
-    }
-    with open(data_dir / "2026-06-03-narration.json", "w", encoding="utf-8") as f:
-        json.dump(prev_narr, f, ensure_ascii=False)
+    fake_articles = [
+        {"date": "2026-06-03", "section": "headlines", "title": "GPT-5 发布", "ref": "h-1"},
+        {"date": "2026-06-03", "section": "opinions", "title": "AI 编程变革", "ref": "o-1"},
+    ]
 
     collector = {
         "_meta": {"total_items": 5, "date": "2026-06-04"},
@@ -281,17 +274,14 @@ def test_build_prompt_includes_recent_context_with_history(tmp_path):
         "leaderboard": {"items": []},
     }
 
-    # 需要用 mock/patch 或者临时修改默认 data_dir
-    # 由于 _load_recent_articles 默认用 PROJECT_DIR/data，我们通过 monkeypatch 方式测试
-    import unittest.mock
-    original_func = __import__('generate_narration')._load_recent_articles
-    def mock_loader(date, lookback_days=2, data_dir=None):
-        return _load_recent_articles(date, lookback_days=lookback_days, data_dir=data_dir)
+    with mock.patch('generate_narration._load_recent_articles', return_value=fake_articles):
+        prompt = build_prompt(collector, "2026-06-04")
 
-    # 直接调用并检查：因为默认 data_dir 是 PROJECT_DIR/data，而我们的 tmp_path 不同
-    # 所以这里我们改为检查 prompt 结构是否包含新鲜度判断规则
-    # （有历史文件的场景需要集成测试，单元测试只验证无历史时的降级）
-    prompt = build_prompt(collector, "2026-06-04")
-
-    # 至少应包含新鲜度规则
-    assert "主编" in prompt or "新鲜度" in prompt or "recency" in prompt.lower()
+    # 验证上下文块存在
+    assert "近日已报道内容" in prompt
+    assert "供去重参考" in prompt
+    # 验证文章条目格式
+    assert '[2026-06-03] headlines: "GPT-5 发布"' in prompt
+    assert '[2026-06-03] opinions: "AI 编程变革"' in prompt
+    # 验证计数行
+    assert "共 2 条" in prompt
