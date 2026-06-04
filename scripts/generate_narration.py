@@ -42,7 +42,8 @@ def _load_recent_articles(target_date: str, lookback_days: int = 2,
         按时间正序排列（先旧后新）。找不到文件或 JSON 损坏时静默跳过。
     """
     if data_dir is None:
-        data_dir = PROJECT_DIR / "data"
+        # PROJECT_DIR 是 scripts/ 目录，数据在项目根目录的 data/ 下
+        data_dir = PROJECT_DIR.parent / "data"
 
     recent: list[dict] = []
     try:
