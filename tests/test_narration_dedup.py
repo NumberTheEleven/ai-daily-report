@@ -6,7 +6,7 @@ import pytest
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from generate_narration import _load_recent_articles, build_prompt
+from generate_narration import _load_recent_articles, build_prompt, validate_narration
 
 
 # --- _load_recent_articles tests ---
@@ -285,3 +285,81 @@ def test_build_prompt_includes_recent_context_with_history():
     assert '[2026-06-03] opinions: "AI 编程变革"' in prompt
     # 验证计数行
     assert "共 2 条" in prompt
+
+
+# --- recency field validation tests ---
+
+def test_recency_field_accepted_as_new():
+    """recency='new' 是合法值，不应产生 error"""
+    narration = {
+        "date": "2026-06-04", "title": "t", "total_duration_estimate": "1",
+        "paragraphs": [
+            {"type": "intro", "text": "开场"},
+            {"type": "article", "section": "headlines", "ref": "x", "index": 1,
+             "title": "新文章", "text": "详细内容" * 10, "recency": "new"},
+            {"type": "outro", "text": "结束"},
+        ]
+    }
+    result = validate_narration(narration)
+    assert result["errors"] == []
+
+
+def test_recency_field_accepted_as_update():
+    """recency='update' 是合法值"""
+    narration = {
+        "date": "2026-06-04", "title": "t", "total_duration_estimate": "1",
+        "paragraphs": [
+            {"type": "intro", "text": "开场"},
+            {"type": "article", "section": "headlines", "ref": "x", "index": 1,
+             "title": "跟进文章", "text": "进展详情" * 10, "recency": "update"},
+            {"type": "outro", "text": "结束"},
+        ]
+    }
+    result = validate_narration(narration)
+    assert result["errors"] == []
+
+
+def test_recency_field_accepted_as_major():
+    """recency='major' 是合法值"""
+    narration = {
+        "date": "2026-06-04", "title": "t", "total_duration_estimate": "1",
+        "paragraphs": [
+            {"type": "intro", "text": "开场"},
+            {"type": "article", "section": "headlines", "ref": "x", "index": 1,
+             "title": "持续关注", "text": "重要性分析" * 10, "recency": "major"},
+            {"type": "outro", "text": "结束"},
+        ]
+    }
+    result = validate_narration(narration)
+    assert result["errors"] == []
+
+
+def test_recency_field_optional_backward_compat():
+    """不写 recency 字段时完全兼容（视为 new），不应产生 error 或 warning"""
+    narration = {
+        "date": "2026-06-04", "title": "t", "total_duration_estimate": "1",
+        "paragraphs": [
+            {"type": "intro", "text": "开场"},
+            {"type": "article", "section": "headlines", "ref": "x", "index": 1,
+             "title": "普通文章", "text": "内容" * 10},
+            # 注意：没有 recency 字段
+            {"type": "outro", "text": "结束"},
+        ]
+    }
+    result = validate_narration(narration)
+    assert result["errors"] == []
+
+
+def test_recency_invalid_value_produces_error():
+    """recency 取非法值时应报错"""
+    narration = {
+        "date": "2026-06-04", "title": "t", "total_duration_estimate": "1",
+        "paragraphs": [
+            {"type": "intro", "text": "开场"},
+            {"type": "article", "section": "headlines", "ref": "x", "index": 1,
+             "title": "测试", "text": "内容" * 10, "recency": "invalid_value"},
+            {"type": "outro", "text": "结束"},
+        ]
+    }
+    result = validate_narration(narration)
+    assert any("recency" in e.lower() for e in result["errors"])

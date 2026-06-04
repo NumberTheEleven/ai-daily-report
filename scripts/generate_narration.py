@@ -118,6 +118,13 @@ def validate_narration(narration: dict) -> dict:
                     f"paragraphs[{i}] article index must be int, "
                     f"got {type(para['index']).__name__}"
                 )
+            # --- recency 字段校验 ---
+            recency = para.get("recency")
+            if recency is not None and recency not in ("new", "update", "major"):
+                errors.append(
+                    f"paragraphs[{i}] article has invalid recency '{recency}'; "
+                    f"must be 'new', 'update', 'major', or omitted"
+                )
             articles.append((i, para))
         else:
             for key in ("text",):
