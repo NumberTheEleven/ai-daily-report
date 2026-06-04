@@ -169,3 +169,49 @@ def test_load_recent_lookback_days_configurable(tmp_path):
     # lookback=3 → 有 3 天
     r3 = _load_recent_articles("2026-06-04", lookback_days=3, data_dir=data_dir)
     assert len(r3) == 3
+
+
+def test_load_recent_invalid_date_returns_empty(tmp_path):
+    """非法日期格式应返回空列表"""
+    result = _load_recent_articles("not-a-date", lookback_days=2, data_dir=tmp_path)
+    assert result == []
+
+    result = _load_recent_articles("2026/06/04", lookback_days=2, data_dir=tmp_path)
+    assert result == []
+
+
+def test_load_recent_paragraphs_not_list_skipped(tmp_path):
+    """paragraphs 不是列表时应跳过该文件"""
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    narr = {
+        "date": "2026-06-03", "title": "t",
+        "total_duration_estimate": "1",
+        "paragraphs": "this is a string, not a list"
+    }
+    with open(data_dir / "2026-06-03-narration.json", "w", encoding="utf-8") as f:
+        json.dump(narr, f, ensure_ascii=False)
+
+    result = _load_recent_articles("2026-06-04", lookback_days=2, data_dir=data_dir)
+    assert result == []
+
+
+def test_load_recent_non_dict_paragraph_skipped(tmp_path):
+    """paragraphs 中非 dict 元素应被跳过"""
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    narr = {
+        "date": "2026-06-03", "title": "t", "total_duration_estimate": "1",
+        "paragraphs": [
+            "not a dict",
+            {"type": "article", "section": "headlines", "ref": "ok", "index": 1,
+             "title": "有效文章", "text": "内容" * 10},
+            None,
+        ]
+    }
+    with open(data_dir / "2026-06-03-narration.json", "w", encoding="utf-8") as f:
+        json.dump(narr, f, ensure_ascii=False)
+
+    result = _load_recent_articles("2026-06-04", lookback_days=2, data_dir=data_dir)
+    assert len(result) == 1
+    assert result[0]["title"] == "有效文章"
