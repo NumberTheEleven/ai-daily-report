@@ -55,6 +55,19 @@
 - **排行榜要求**：基于 LMSys Chatbot Arena 等权威榜单，至少列出前 10 名模型。必须包含国产模型（DeepSeek、Qwen、Kimi、GLM 等）及其实际排名。排行榜下方必须附加一段分析文字，描述当前竞争格局、国产模型与国际顶尖的差距、以及各模型在不同维度（编码/数学/综合）的优势
 - **锚点对齐**：每张文章卡片（头条/观点/工具/GitHub/排行榜）的容器元素必须添加 id 属性，id 值必须与 narration.json 中对应 article 段落的 ref 字段完全一致。section_header 对应的 section 区域容器必须添加 id="sec-<section>"（如 id="sec-headlines"、id="sec-opinions" 等）。这样确保播放器点击标题时可以精确跳转（scrollPageToAnchor 使用 getElementById 定位）。
 
+## 内容新鲜度展示规则
+
+narration.json 中的 article 段落可能包含 "recency" 字段，请据此差异化渲染：
+
+- recency="new" 或无此字段 → 正常展示，不加额外标签
+- recency="update" → 卡片标题前加 🔄 标签，摘要开头用"【跟进】..."说明最新进展（与昨日报道的核心区别）
+- recency="major" → 卡片标题前加 📌 标签，表示持续关注的重大事件，内容聚焦于"为什么今天仍值得关注"
+
+TL;DR 区域特殊处理：
+- 对 recency="update" 或 "major" 的条目，用一句话概括进展
+- 格式示例："🔄 昨日提到的 X 事件今日确认了 Y..."
+- 不要在 TL;DR 中重复完整报道，只给进展摘要
+
 重要：在 HTML 的 </body> 之前，必须做两件事：
   - 原样嵌入 templates/player-snippet.html 的全部内容（播放浮窗的 CSS + HTML + JS）
   - 嵌入 <script id="narration-data" type="application/json"> 标签，内容为 data/{{DATE}}-narration.json 的全部 JSON 数据
