@@ -16,12 +16,64 @@ import os
 import re
 import subprocess
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 
 PROJECT_DIR = Path(os.path.dirname(os.path.abspath(__file__)))
 
 VALID_TYPES = {"intro", "tldr", "section_header", "article", "transition", "outro"}
 REQUIRED_TOP_KEYS = {"date", "title", "total_duration_estimate", "paragraphs"}
+
+
+def _load_recent_articles(target_date: str, lookback_days: int = 2,
+                          data_dir: Path = None) -> list[dict]:
+    """加载最近 N 天 narration.json 中已报道的文章标题列表。
+
+    扫描 target_date 前 lookback_days 天的 narration.json 文件，
+    提取其中所有 type=article 段落的 date/section/title/ref 信息。
+
+    Args:
+        target_date: 目标日期字符串，格式 YYYY-MM-DD
+        lookback_days: 回溯天数，默认 2
+        data_dir: 数据目录路径，默认 PROJECT_DIR/data
+
+    Returns:
+        list[dict]，每项包含 keys: date, section, title, ref。
+        按时间正序排列（先旧后新）。找不到文件或 JSON 损坏时静默跳过。
+    """
+    if data_dir is None:
+        data_dir = PROJECT_DIR / "data"
+
+    recent: list[dict] = []
+    try:
+        target_dt = datetime.strptime(target_date, "%Y-%m-%d")
+    except ValueError:
+        return []
+
+    for delta in range(lookback_days, 0, -1):
+        prev_date = (target_dt - timedelta(days=delta)).strftime("%Y-%m-%d")
+        prev_path = data_dir / f"{prev_date}-narration.json"
+        if not prev_path.exists():
+            continue
+        try:
+            with open(prev_path, "r", encoding="utf-8") as f:
+                prev_narration = json.load(f)
+            paragraphs = prev_narration.get("paragraphs", [])
+            if not isinstance(paragraphs, list):
+                continue
+            for p in paragraphs:
+                if not isinstance(p, dict):
+                    continue
+                if p.get("type") == "article":
+                    recent.append({
+                        "date": prev_date,
+                        "section": p.get("section", ""),
+                        "title": p.get("title", ""),
+                        "ref": p.get("ref", ""),
+                    })
+        except (json.JSONDecodeError, KeyError, TypeError):
+            continue
+    return recent
 
 
 def validate_narration(narration: dict) -> dict:
