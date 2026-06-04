@@ -197,6 +197,9 @@ def build_prompt(collector_results: dict, target_date: str) -> str:
     meta = collector_results.get("_meta", {})
     total_items = meta.get("total_items", 0)
 
+    # === 加载近日已报道文章标题（用于跨天去重参考）===
+    recent_articles = _load_recent_articles(target_date)
+
     # Summarize each section
     sections = {}
     for name in ["github_trending", "model_updates", "ai_tools", "thought_leaders", "leaderboard", "links"]:
@@ -230,6 +233,16 @@ def build_prompt(collector_results: dict, target_date: str) -> str:
                                              "sample": v}
         else:
             data_summary["sections"][k] = v
+
+    # === 构建「近日已报道」上下文块 ===
+    recent_context_block = ""
+    if recent_articles:
+        lines = ["## 近日已报道内容（供去重参考）",
+                 "以下是最近 2 天日报中已经报道过的文章，选材时请参考："]
+        for item in recent_articles:
+            lines.append(f'- [{item["date"]}] {item["section"]}: "{item["title"]}"')
+        lines.append(f"\n（共 {len(recent_articles)} 条）\n")
+        recent_context_block = "\n".join(lines) + "\n"
 
     prompt = f"""你是一位专业的科技播客主持人"小 A"。请根据以下 AI 日报采集数据，生成一份博客式朗读脚本。
 
@@ -281,6 +294,25 @@ def build_prompt(collector_results: dict, target_date: str) -> str:
 - article: 单条内容朗读，需带 section/ref/index/title
 - transition: 内容间连接词，带 title
 - outro: 结束语，带 title
+
+{recent_context_block}
+## 内容新鲜度判断规则（重要！）
+
+你是AI日报的"主编"，需要对每条候选内容做新鲜度判断。请按以下标准分类：
+
+🆕 NEW（首次报道）— 今日首次出现的内容，正常报道
+🔄 UPDATE（有新进展）— 近日报道过但有重大更新（新数据、官方回应、后续影响），需报道并标注进展
+📌 MAJOR_REPEAT（持续关注）— 极其重要的 ongoing 事件，值得再次强调但需精简
+⏭️ SKIP（跳过）— 与近日报道高度重复且无实质新信息，直接不选
+
+判断标准：
+1. 同一事件的不同来源分析 → 角度全新可算 NEW，换种说法算 SKIP
+2. GitHub repo 连续上榜 → 有重大 star 增长或新 release 可算 UPDATE，否则 SKIP
+3. 排行榜排名变化 → 始终算 NEW（数据每天在变）
+4. 同一模型的持续讨论 → 只有新的 benchmark 或重大事件才算 UPDATE
+
+输出要求：每个 article 段落新增可选字段 "recency"："new" | "update" | "major"
+（不写此字段默认视为 "new"，被 SKIP 的内容不要输出对应 article）
 
 ## 原始采集数据
 {json.dumps(data_summary, ensure_ascii=False, indent=2)}
