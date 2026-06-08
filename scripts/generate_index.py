@@ -190,8 +190,8 @@ def main():
     parser.add_argument("--dry-run", action="store_true", help="Print what would be generated")
     args = parser.parse_args()
 
-    output_dir = Path(args.output_dir) if args.output_dir else PROJECT_DIR / "output"
-    data_dir = Path(args.data_dir) if args.data_dir else PROJECT_DIR / "data"
+    output_dir = Path(args.output_dir) if args.output_dir else PROJECT_DIR.parent / "output"
+    data_dir = Path(args.data_dir) if args.data_dir else PROJECT_DIR.parent / "data"
 
     dates = find_reports(output_dir)
     html = generate_index(output_dir, data_dir)

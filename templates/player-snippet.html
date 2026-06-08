@@ -234,6 +234,11 @@
 
 <button class="narration-player-btn" id="np-btn" title="朗读日报">🔊</button>
 
+<!-- ⚠️ narration-data 必须放在此注释与下方 <script> 之间，播放器 IIFE 依赖它 -->
+<script id="narration-data" type="application/json">
+/*NARRATION_DATA_PLACEHOLDER*/
+</script>
+
 <script>
 (function() {
   var btn = document.getElementById('np-btn');
@@ -440,7 +445,7 @@
     voiceSelect.innerHTML = html;
   }
   loadVoices();
-  speechSynthesis.onvoiceschanged = loadVoices;
+  // onvoiceschanged is set after TTS support check (below)
   setTimeout(function() {
     if (voiceSelect.options.length === 0) loadVoices();
   }, 500);
@@ -530,6 +535,10 @@
   }
 
   function play() {
+    if (!ttsSupported) { showError(ttsSupportMsg); return; }
+    if (speechSynthesis.speaking && !speechSynthesis.paused) {
+      speechSynthesis.cancel();
+    }
     if (speechSynthesis.paused) {
       speechSynthesis.resume();
       isPlaying = true;
@@ -620,14 +629,43 @@
     playlistEl.innerHTML = '<div class="np-error">' + msg + '</div>';
   }
 
-  // --- Card show/hide ---
+  // --- TTS availability check (inside IIFE scope) ---
+  var ttsSupported = true;
+  var ttsSupportMsg = '';
+  function checkTTSSupport() {
+    if (!('speechSynthesis' in window)) {
+      ttsSupported = false;
+      ttsSupportMsg = '当前浏览器不支持语音朗读，建议使用 Chrome 或 Edge 浏览器';
+      return false;
+    }
+    try {
+      var allVoices = speechSynthesis.getVoices();
+      if (!allVoices || allVoices.length === 0) return true;
+      var hasChinese = allVoices.some(function(v) { return v.lang.indexOf('zh') === 0; });
+      if (!hasChinese && paragraphs.length > 0) {
+        ttsSupportMsg = '未检测到中文语音包，朗读效果可能不佳';
+      }
+      return true;
+    } catch(e) {
+      ttsSupported = false;
+      ttsSupportMsg = '语音合成服务不可用';
+      return false;
+    }
+  }
+
+  // --- Card show/hide (with mobile drawer animation) ---
   function toggleCard() {
     var hidden = card.classList.contains('hidden');
+    var isMobile = window.innerWidth <= 768;
     if (hidden) {
       card.classList.remove('hidden');
+      if (isMobile) { card.style.transform = 'translateY(0)'; }
       if (currentIndex >= 0) scrollToCurrent();
     } else {
-      card.classList.add('hidden');
+      if (isMobile) {
+        card.style.transform = 'translateY(100%)';
+        setTimeout(function() { card.classList.add('hidden'); }, 300);
+      } else { card.classList.add('hidden'); }
     }
   }
 
@@ -660,7 +698,69 @@
     if (e.key === 'Escape') { card.classList.add('hidden'); }
   });
 
+  // --- TTS onvoiceschanged (inside IIFE scope) ---
+  checkTTSSupport();
+  speechSynthesis.onvoiceschanged = function() {
+    loadVoices();
+    checkTTSSupport();
+    if (!ttsSupported && playlistEl.innerHTML.indexOf('np-error') === -1) {
+      showError(ttsSupportMsg);
+    } else if (ttsSupported && paragraphs.length > 0 && itemEls.length === 0) {
+      buildPlaylist();
+    }
+  };
+
   updateUI();
 })();
 </script>
+
+<!-- Player Mobile Overrides (must come after player template styles for specificity) -->
+<style>
+@media (max-width: 768px) {
+  .narration-player-btn {
+    bottom: 70px !important;
+    right: 16px !important;
+    width: 52px !important;
+    height: 52px !important;
+    font-size: 22px !important;
+  }
+
+  .narration-player-card {
+    width: 100vw !important;
+    left: 0 !important;
+    right: auto !important;
+    bottom: 0 !important;
+    max-height: 85vh !important;
+    border-radius: 12px 12px 0 0 !important;
+    transition: opacity 0.25s, transform 0.3s ease-out;
+  }
+  .narration-player-card.hidden {
+    transform: translateY(100%) !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+  .narration-player-card:not(.hidden) {
+    transform: translateY(0) !important;
+    opacity: 1 !important;
+  }
+
+  .np-header .np-collapse { width: 36px !important; height: 36px !important; font-size: 20px !important; }
+  .np-ctrl-btn.play-btn { width: 50px !important; height: 50px !important; }
+  .np-ctrl-btn.play-btn svg { width: 22px !important; height: 22px !important; }
+  .np-ctrl-btn { width: 40px !important; height: 40px !important; }
+  .np-ctrl-btn svg { width: 18px !important; height: 18px !important; }
+  .np-select { height: 40px !important; font-size: 14px !important; padding: 4px 8px !important; }
+  .np-current-info { height: auto !important; min-height: 56px !important; padding: 8px 10px !important; }
+  .np-current-info .np-section-badge { font-size: 11px !important; }
+  .np-current-info .np-current-text { font-size: 13px !important; -webkit-line-clamp: 2; }
+  .np-vertical-progress { width: 5px !important; margin: 8px 0 12px 10px !important; }
+  .np-playlist { padding: 4px 10px 10px 8px !important; min-height: 80px !important; }
+  .np-playlist-section { font-size: 11px !important; padding: 5px 0 3px !important; }
+  .np-playlist-item { padding: 8px 6px !important; min-height: 40px !important; }
+  .np-item-index { font-size: 13px !important; width: 20px !important; }
+  .np-item-text { font-size: 13px !important; }
+  .np-item-playing-indicator { width: 7px !important; height: 7px !important; margin-top: 8px !important; }
+  .np-loading, .np-error { font-size: 13px !important; padding: 16px 0 !important; }
+}
+</style>
 <!-- === 朗读播放器模板结束 === -->
